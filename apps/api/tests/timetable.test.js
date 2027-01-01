@@ -165,11 +165,14 @@ describe("lessons", () => {
   });
 
   it("holds when two classes ask for the same teacher at the same moment", async () => {
-    const results = await Promise.all([
-      lesson("five", MON, "Period 2", "Maths", "Bilal"),
-      lesson("six", MON, "Period 2", "Maths", "Bilal"),
-    ]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    for (let i = 0; i < 10; i++) {
+      await pool.query("DELETE FROM timetable_lessons");
+      const results = await Promise.all([
+        lesson("five", MON, "Period 2", "Maths", "Bilal"),
+        lesson("six", MON, "Period 2", "Maths", "Bilal"),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    }
   });
 
   it("replaces a period's lesson rather than adding a second", async () => {

@@ -201,7 +201,7 @@ export async function removeLesson(id) {
  * teacher is busy then is copied without a teacher, so nothing is overwritten or double booked.
  */
 export async function copyDay({ classroom_id, from, to }) {
-  return inTransaction(async (conn) => {
+  const work = async (conn) => {
     const [source] = await conn.execute(
       "SELECT period_id, subject, teacher_id FROM timetable_lessons WHERE classroom_id = ? AND weekday = ?",
       [classroom_id, from]
@@ -233,7 +233,13 @@ export async function copyDay({ classroom_id, from, to }) {
       }
     }
     return { copied, without_teacher: withoutTeacher };
-  });
+  };
+  try {
+    return await inTransaction(work);
+  } catch (err) {
+    if (!isDuplicate(err)) throw err;
+    throw createError(409, "Someone else just changed the timetable. Try again.", "TIMETABLE_CHANGED");
+  }
 }
 
 // ---------- Free teachers and cover ----------
