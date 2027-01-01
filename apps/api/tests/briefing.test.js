@@ -5,6 +5,7 @@ process.env.JWT_SECRET = "test-secret-that-is-long-enough-for-config-check";
 process.env.DB_NAME = process.env.DB_NAME || "school_management_test";
 process.env.CURRENCY = "USD";
 process.env.SCHOOL_NAME = "";
+process.env.SCHOOL_DAYS = "0,1,2,3,4,5,6"; // so "today" is a school day whenever the tests run; closed days are in calendar.test.js
 process.env.QUIET_HOURS = "off";
 delete process.env.SMTP_HOST;
 process.env.SMS_PROVIDER = "off";
