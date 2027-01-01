@@ -9,6 +9,7 @@ import logger from "../../lib/logger.js";
 import { createError } from "../../middleware/errorHandler.js";
 import { inTransaction } from "../../db/transaction.js";
 import { getModel } from "../../agent/llm/index.js";
+import { attended, countable } from "../attendance/rate.js";
 import { PASS_PERCENT } from "./results.service.js";
 import { positions } from "./sheet.service.js";
 
@@ -37,7 +38,7 @@ export async function classRemarks(classroomId, term) {
     [resultIds]
   );
   const [attendance] = await pool.query(
-    `SELECT student_id, COUNT(*) AS total, SUM(status IN ('present', 'late')) AS present
+    `SELECT student_id, SUM(${countable()}) AS total, SUM(${attended()}) AS present
      FROM attendance WHERE student_id IN (?) GROUP BY student_id`,
     [studentIds]
   );
@@ -46,7 +47,11 @@ export async function classRemarks(classroomId, term) {
     [studentIds]
   );
   const place = await positions(classroomId, term);
-  const rateOf = new Map(attendance.map((a) => [a.student_id, round1((Number(a.present) / Number(a.total)) * 100)]));
+  const rateOf = new Map(
+    attendance
+      .filter((a) => Number(a.total))
+      .map((a) => [a.student_id, round1((Number(a.present) / Number(a.total)) * 100)])
+  );
 
   return cards.map((c) => {
     const marks = subjects

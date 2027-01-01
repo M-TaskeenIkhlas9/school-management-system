@@ -151,7 +151,7 @@ function AttendancePreview({ preview }) {
     <>
       <p className="muted action-card__meta">
         {preview.class} · {displayDate(preview.day)} · {preview.present} present, {preview.absent} absent,{" "}
-        {preview.late} late
+        {preview.late} late{preview.leave ? `, ${preview.leave} on leave` : ""}
       </p>
       <ul className="action-card__list">
         <li>
@@ -160,6 +160,11 @@ function AttendancePreview({ preview }) {
         <li>
           <strong>Late:</strong> {list(preview.late_names)}
         </li>
+        {preview.leave_names?.length > 0 && (
+          <li>
+            <strong>On leave:</strong> {list(preview.leave_names)}
+          </li>
+        )}
         {preview.changes?.length > 0 && (
           <li>
             <strong>Changes to marks already saved:</strong>{" "}

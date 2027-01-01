@@ -47,6 +47,7 @@ afterAll(async () => {
 });
 
 let token;
+let userId; // the signed-in principal
 let classroomId;
 let studentId;
 let teacherId;
@@ -69,6 +70,7 @@ describe("Auth", () => {
     expect(res.body.token).toBeDefined();
     expect(res.body.user.role).toBe("principal");
     token = res.body.token;
+    userId = res.body.user.id;
   });
 
   it("POST /auth/login with wrong password returns 401", async () => {
@@ -195,7 +197,7 @@ describe("Attendance", () => {
       .send({ student_id: studentId, classroom_id: classroomId, status: "present" });
     expect(res.status).toBe(201);
     expect(res.body.status).toBe("present");
-    expect(res.body.marked_by).toBe(1);
+    expect(res.body.marked_by).toBe(userId);
   });
 
   it("POST /attendance duplicate day returns 409", async () => {

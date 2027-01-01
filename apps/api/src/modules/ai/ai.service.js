@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import pool from "../../db/pool.js";
 import { schoolToday } from "../../config/env.js";
+import { attended, countable } from "../attendance/rate.js";
 
 let openai = null;
 if (process.env.OPENAI_API_KEY) {
@@ -115,8 +116,8 @@ export async function generateInsights() {
   // Low attendance students
   const [lowAtt] = await pool.execute(
     `SELECT s.id as student_id, s.first_name, s.last_name,
-            COUNT(*) as total,
-            SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) as present_count
+            SUM(${countable("a.status")}) as total,
+            SUM(${attended("a.status")}) as present_count
      FROM students s
      JOIN attendance a ON a.student_id = s.id
      WHERE s.is_active = 1
@@ -215,7 +216,7 @@ export async function getStudentsNeedingAttention() {
             COALESCE(att.rate, 100) AS attendance_rate,
             COALESCE(res.avg_score, 100) AS average_score
      FROM students s
-     LEFT JOIN (SELECT student_id, AVG(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) * 100 AS rate
+     LEFT JOIN (SELECT student_id, AVG(${attended()}) * 100 AS rate
                 FROM attendance GROUP BY student_id) att ON att.student_id = s.id
      LEFT JOIN (SELECT student_id, AVG(percentage) AS avg_score FROM result_cards GROUP BY student_id) res ON res.student_id = s.id
      WHERE s.is_active = 1

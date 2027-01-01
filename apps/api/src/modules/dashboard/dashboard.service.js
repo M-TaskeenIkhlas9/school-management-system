@@ -1,6 +1,7 @@
 import pool from "../../db/pool.js";
 
 import { schoolToday as today } from "../../config/env.js";
+import { attended } from "../attendance/rate.js";
 
 /**
  * Headline numbers. `classIds` limits student/attendance figures to those classes;
@@ -23,7 +24,7 @@ export async function getStats({ classIds = null, includeFees = true } = {}) {
     scoped ? [classIds] : []
   );
   const [[att]] = await pool.query(
-    `SELECT AVG(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS rate
+    `SELECT AVG(${attended()}) AS rate
      FROM attendance WHERE day = ? ${scoped ? "AND classroom_id IN (?)" : ""}`,
     scoped ? [today(), classIds] : [today()]
   );
@@ -39,7 +40,7 @@ export async function getStats({ classIds = null, includeFees = true } = {}) {
     scoped ? [today(), classIds, today(), today(), classIds] : [today(), today(), today()]
   );
   const [[att30]] = await pool.query(
-    `SELECT AVG(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS rate
+    `SELECT AVG(${attended()}) AS rate
      FROM attendance WHERE day > ? - INTERVAL 30 DAY AND day <= ? ${scoped ? "AND classroom_id IN (?)" : ""}`,
     scoped ? [today(), today(), classIds] : [today(), today()]
   );
@@ -82,11 +83,11 @@ export async function getTrends({ classIds = null } = {}) {
   );
   const [byDay] = await pool.query(
     `SELECT DATE_FORMAT(day, '%Y-%m-%d') AS label,
-            ROUND(AVG(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) * 100) AS value
+            ROUND(AVG(${attended()}) * 100) AS value
      FROM attendance WHERE day > DATE_SUB(?, INTERVAL 14 DAY) ${scoped ? "AND classroom_id IN (?)" : ""}
      GROUP BY day ORDER BY day`,
     scoped ? [today(), classIds] : [today()]
   );
   const num = (rows) => rows.map((r) => ({ label: r.label, value: Number(r.value) }));
-  return { results_by_term: num(byTerm), attendance_by_day: num(byDay) };
+  return { results_by_term: num(byTerm), attendance_by_day: num(byDay.filter((r) => r.value !== null)) };
 }

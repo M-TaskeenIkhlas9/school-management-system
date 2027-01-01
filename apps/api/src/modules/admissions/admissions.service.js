@@ -204,8 +204,8 @@ export async function promote({ from_classroom_id, to_classroom_id = null, decis
   if (!students.length) throw createError(400, "No students in that class", "EMPTY_CLASS");
   const [[from]] = await pool.execute("SELECT name, section FROM classrooms WHERE id = ?", [from_classroom_id]);
 
-  const counts = { promoted: 0, passed_out: 0, retained: 0, left: 0 };
-  await inTransaction(async (conn) => {
+  return inTransaction(async (conn) => {
+    const counts = { promoted: 0, passed_out: 0, retained: 0, left: 0 };
     for (const s of students) {
       const choice = decisions[s.id] ?? "promote";
       if (choice === "retain") {
@@ -230,6 +230,6 @@ export async function promote({ from_classroom_id, to_classroom_id = null, decis
         counts.passed_out += 1;
       }
     }
+    return counts;
   });
-  return counts;
 }

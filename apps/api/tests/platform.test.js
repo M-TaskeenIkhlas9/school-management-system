@@ -214,6 +214,55 @@ describe("Paginated lists and summaries", () => {
   });
 });
 
+describe("Transactions", () => {
+  let inTransaction;
+  beforeAll(async () => {
+    ({ inTransaction } = await import("../src/db/transaction.js"));
+  });
+
+  it("runs again when MySQL cancels one of two transactions that block each other", async () => {
+    const ids = [];
+    for (const name of ["Lock A", "Lock B"]) {
+      const [{ insertId }] = await pool.execute("INSERT INTO classrooms (name, grade) VALUES (?, '5')", [name]);
+      ids.push(insertId);
+    }
+    // Each takes its first row, waits until the other has too, then asks for the other's row.
+    let holding = 0;
+    let bothHold;
+    const ready = new Promise((resolve) => (bothHold = resolve));
+    let runs = 0;
+    const add = ([first, second]) =>
+      inTransaction(async (conn) => {
+        runs += 1;
+        await conn.execute("UPDATE classrooms SET section = CONCAT(COALESCE(section, ''), 'x') WHERE id = ?", [first]);
+        if (++holding === 2) bothHold();
+        await ready;
+        await conn.execute("UPDATE classrooms SET section = CONCAT(COALESCE(section, ''), 'x') WHERE id = ?", [second]);
+      });
+    await Promise.all([add(ids), add([...ids].reverse())]);
+    expect(runs).toBe(3);
+    const [rows] = await pool.query("SELECT section FROM classrooms WHERE id IN (?)", [ids]);
+    expect(rows.map((r) => r.section)).toEqual(["xx", "xx"]); // both saved, neither twice
+    await pool.query("DELETE FROM classrooms WHERE id IN (?)", [ids]);
+  });
+
+  it("gives up after a few tries, and never repeats other errors", async () => {
+    const failing = (code) => {
+      const work = async () => {
+        work.runs = (work.runs ?? 0) + 1;
+        throw Object.assign(new Error(code), { code });
+      };
+      return work;
+    };
+    const deadlock = failing("ER_LOCK_DEADLOCK");
+    await expect(inTransaction(deadlock)).rejects.toThrow("ER_LOCK_DEADLOCK");
+    expect(deadlock.runs).toBe(4);
+    const other = failing("ER_DUP_ENTRY");
+    await expect(inTransaction(other)).rejects.toThrow("ER_DUP_ENTRY");
+    expect(other.runs).toBe(1);
+  });
+});
+
 describe("Security hardening", () => {
   it("sends security headers and hides the framework", async () => {
     const res = await request.get("/health");

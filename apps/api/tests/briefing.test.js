@@ -5,6 +5,7 @@ process.env.JWT_SECRET = "test-secret-that-is-long-enough-for-config-check";
 process.env.DB_NAME = process.env.DB_NAME || "school_management_test";
 process.env.CURRENCY = "USD";
 process.env.SCHOOL_NAME = "";
+process.env.SCHOOL_DAYS = "0,1,2,3,4,5,6"; // so "today" is a school day whenever the tests run; closed days are in calendar.test.js
 process.env.QUIET_HOURS = "off";
 delete process.env.SMTP_HOST;
 process.env.SMS_PROVIDER = "off";
@@ -186,6 +187,18 @@ describe("the morning briefing", () => {
     // Template parameters can't contain line breaks.
     expect(summary).toHaveLength(4);
     for (const part of summary) expect(part).not.toMatch(/\n/);
+  });
+
+  it("counts yesterday's fees on the 1st of a month, when yesterday was last month", async () => {
+    const [[fee]] = await pool.execute("SELECT id FROM fee_ledgers WHERE student_id = ? LIMIT 1", [ids.ali]);
+    for (const [amount, day] of [
+      [90, "2026-02-28"],
+      [40, "2026-03-01"],
+    ]) {
+      await pool.execute("INSERT INTO fee_payments (fee_id, amount, paid_on) VALUES (?, ?, ?)", [fee.id, amount, day]);
+    }
+    const { text } = await buildBriefing(await loadUserContext(ids.principal), "2026-03-01");
+    expect(text).toContain("- Collected yesterday: $90.00 (this month $40.00)");
   });
 
   it("gives a teacher only their classes' attendance, and nothing about fees", async () => {

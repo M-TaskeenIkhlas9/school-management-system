@@ -2,9 +2,10 @@ import pool from "../../db/pool.js";
 
 import { schoolToday as today } from "../../config/env.js";
 import { createError } from "../../middleware/errorHandler.js";
+import { attended, countable } from "./rate.js";
 import { pageResult, pageWindow, whereClause } from "../../lib/pagination.js";
 
-const attendedSql = "CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END";
+const attendedSql = attended("a.status");
 
 /** One page of attendance records (newest day first) with student and class names. */
 export async function list({ student_id, classroom_id, status, from, to, classIds = null, ...page }) {
@@ -49,7 +50,10 @@ export async function summary({ classIds = null } = {}) {
   );
   return {
     today: { marked: Number(todayRow.marked), rate: todayRow.rate === null ? null : Math.round(todayRow.rate * 100) },
-    by_class: byClass.map((r) => ({ ...r, rate: Number(r.rate), records: Number(r.records) })),
+    // A class whose every mark is leave has no rate yet.
+    by_class: byClass
+      .filter((r) => r.rate !== null)
+      .map((r) => ({ ...r, rate: Number(r.rate), records: Number(r.records) })),
   };
 }
 
@@ -92,9 +96,7 @@ export async function update(id, data) {
 
 export async function getStudentRate(studentId) {
   const [rows] = await pool.execute(
-    `SELECT COUNT(*) as total,
-            SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) as present_count
-     FROM attendance WHERE student_id = ?`,
+    `SELECT SUM(${countable()}) AS total, SUM(${attended()}) AS present_count FROM attendance WHERE student_id = ?`,
     [studentId]
   );
   const r = rows[0];
@@ -102,24 +104,21 @@ export async function getStudentRate(studentId) {
 }
 
 /**
- * Students whose most recent `days` attendance records are all "absent"
- * (a true consecutive streak over recorded school days, not a date window).
+ * Students whose most recent `days` attendance records are all "absent" (a true consecutive streak
+ * over recorded school days, not a date window). Any other mark, leave included, ends a streak.
  */
 export async function getConsecutiveAbsent(days = 3) {
-  const [rows] = await pool.execute("SELECT student_id, day, status FROM attendance ORDER BY student_id, day DESC");
-  const streaks = new Map();
-  const broken = new Set();
-  for (const row of rows) {
-    if (broken.has(row.student_id)) continue;
-    if (row.status === "absent") {
-      streaks.set(row.student_id, (streaks.get(row.student_id) || 0) + 1);
-    } else {
-      broken.add(row.student_id);
-    }
-  }
-  return [...streaks.entries()]
-    .filter(([, streak]) => streak >= days)
-    .map(([student_id, absent_streak]) => ({ student_id, absent_streak }));
+  const [rows] = await pool.query(
+    `SELECT a.student_id, COUNT(*) AS absent_streak
+     FROM attendance a
+     LEFT JOIN (SELECT student_id, MAX(day) AS day FROM attendance WHERE status != 'absent' GROUP BY student_id) other
+       ON other.student_id = a.student_id
+     WHERE a.status = 'absent' AND (other.day IS NULL OR a.day > other.day)
+     GROUP BY a.student_id
+     HAVING COUNT(*) >= ?`,
+    [days]
+  );
+  return rows.map((r) => ({ student_id: r.student_id, absent_streak: Number(r.absent_streak) }));
 }
 
 /** A class register for one day: every enrolled student with their mark (null = not marked yet). */
@@ -167,7 +166,7 @@ export async function saveRegister({ classroom_id, day = today(), entries, marke
   } finally {
     conn.release();
   }
-  const counts = { present: 0, late: 0, absent: 0 };
+  const counts = { present: 0, late: 0, absent: 0, leave: 0 };
   for (const e of entries) counts[e.status] += 1;
   return { classroom_id, day, saved: entries.length, ...counts };
 }

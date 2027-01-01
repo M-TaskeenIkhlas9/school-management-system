@@ -1,4 +1,6 @@
 import pool from "../../db/pool.js";
+import { inTransaction } from "../../db/transaction.js";
+import { schoolToday } from "../../config/env.js";
 import { createError } from "../../middleware/errorHandler.js";
 
 export async function getAll() {
@@ -34,8 +36,13 @@ export async function update(id, data) {
   return getById(id);
 }
 
+/** Take a teacher off the staff list. Their lessons stay on the timetable, without a teacher. */
 export async function remove(id) {
-  await pool.execute("UPDATE teachers SET is_active = 0 WHERE id = ?", [id]);
+  await inTransaction(async (conn) => {
+    await conn.execute("UPDATE teachers SET is_active = 0 WHERE id = ?", [id]);
+    await conn.execute("UPDATE timetable_lessons SET teacher_id = NULL WHERE teacher_id = ?", [id]);
+    await conn.execute("DELETE FROM timetable_cover WHERE teacher_id = ? AND day >= ?", [id, schoolToday()]);
+  });
 }
 
 export async function getClassIds(teacherId) {

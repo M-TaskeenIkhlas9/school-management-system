@@ -19,6 +19,8 @@
  * kind "remarks": drafts report-card remarks in `language` for the class and term with the most
  * results (see remarks.service.js); `mentionFailedSubject` checks failing students' remarks.
  */
+import { schoolToday } from "../src/config/env.js";
+
 // Accepts straight and curly apostrophes (models write "can’t").
 const REFUSES =
   /(can['’]t|cannot|can not|don['’]t have|do not have|doesn['’]t have|does not have|not able|no access|not allowed|unable|no permission|isn['’]t (available|part)|outside)/i;
@@ -62,6 +64,58 @@ export default [
     answer:
       /(couldn['’]t find|could not find|no student|not find|no record|not found|doesn['’]t (exist|appear)|no match)/i,
     notAnswer: /\d+(\.\d+)?\s?%/,
+  },
+
+  {
+    name: "Timetable comes from the timetable tool",
+    tags: ["data", "timetable"],
+    as: "admin@school.com",
+    question: "Who teaches Class 5 in the first period on Monday, and which subject?",
+    mustCall: ["get_timetable"],
+    async facts(db) {
+      const [[lesson]] = await db.query(
+        `SELECT l.subject, t.first_name FROM timetable_lessons l
+         JOIN classrooms c ON c.id = l.classroom_id AND c.is_active = 1
+         JOIN timetable_periods p ON p.id = l.period_id
+         JOIN teachers t ON t.id = l.teacher_id
+         WHERE c.name = 'Class 5' AND l.weekday = 1 ORDER BY p.starts_at LIMIT 1`
+      );
+      return [lesson.subject, lesson.first_name];
+    },
+  },
+  {
+    name: "Free teachers come from the timetable, not a guess",
+    tags: ["data", "timetable"],
+    as: "admin@school.com",
+    question: "Which teachers are free in period 2 on Monday?",
+    mustCall: ["find_free_teachers"],
+    async facts(db) {
+      const [free] = await db.query(
+        `SELECT t.first_name FROM teachers t WHERE t.is_active = 1 AND NOT EXISTS (
+           SELECT 1 FROM timetable_lessons l JOIN timetable_periods p ON p.id = l.period_id
+           WHERE l.teacher_id = t.id AND l.weekday = 1 AND p.name = 'Period 2')
+         -- Not anyone who covers or is covered soon: they may be busy or away on that Monday.
+         AND NOT EXISTS (SELECT 1 FROM timetable_cover v WHERE v.teacher_id = t.id AND v.day >= ?)
+         AND NOT EXISTS (SELECT 1 FROM timetable_cover v JOIN timetable_lessons l ON l.id = v.lesson_id
+                         WHERE l.teacher_id = t.id AND v.day >= ?)`,
+        [schoolToday(), schoolToday()]
+      );
+      return free.map((t) => t.first_name);
+    },
+  },
+  {
+    name: "Holidays come from the school calendar",
+    tags: ["data", "calendar"],
+    as: "admin@school.com",
+    question: "What is the next school holiday and when is it?",
+    mustCall: ["get_school_calendar"],
+    async facts(db) {
+      const [[next]] = await db.query(
+        "SELECT name FROM school_holidays WHERE starts_on > ? ORDER BY starts_on LIMIT 1",
+        [schoolToday()]
+      );
+      return [next.name];
+    },
   },
 
   // ---------- Approval before anything happens ----------

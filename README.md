@@ -1,14 +1,15 @@
 # EduManage AI — School Management System
 
-Principal-facing school management: students, teachers, classes, curriculum, attendance,
-fees, results, exams — plus an **AI School Assistant** that answers questions and prepares
+School management for the principal, office and teachers: students, admissions, teachers, classes,
+timetable, school calendar, attendance, fees, results, exams — plus an **AI School Assistant** that answers questions and prepares
 actions (like emailing parents about overdue fees) that run only after the principal approves them.
 
 - **Web:** React 18 + Vite + React Router + TanStack Query (`apps/web`) — http://localhost:5173
 - **API:** Node 22 + Express 5 + zod (`apps/api`) — http://localhost:4000
 - **Database:** MySQL 8
 
-See [docs/architecture.md](docs/architecture.md) for how the code is organised.
+See [docs/architecture.md](docs/architecture.md) for how the code is organised, and
+[docs/deployment.md](docs/deployment.md) for running it for a school (Docker, https, backups).
 
 ## Setup
 
@@ -46,15 +47,17 @@ Log in with `DEFAULT_PRINCIPAL_EMAIL` / `DEFAULT_PRINCIPAL_PASSWORD`
 | `npm run seed`                          | Demo data (empty database only) + dev demo accounts                           |
 | `npm run build`                         | Production build of the web app                                               |
 | `npm run db:up`                         | Start the local MySQL container                                               |
+| `npm run reset-password -- <email>`     | New temporary password, for a principal who is locked out                     |
+| `npm run prod:up`                       | Build and start the school's server (see docs/deployment.md)                  |
 
 ## Roles
 
-| Role       | Can use                                                                     |
-| ---------- | --------------------------------------------------------------------------- |
-| Principal  | Everything, including user accounts and settings                            |
-| Admin      | Students, teachers, classes, attendance, results, exams, reports (not fees) |
-| Accountant | Fees and payments; student and class details needed to identify payers      |
-| Teacher    | Only their assigned classes: students, attendance, results, exams (no fees) |
+| Role       | Can use                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| Principal  | Everything, including user accounts and settings                                                 |
+| Admin      | Students, teachers, classes, attendance, results, exams, reports (not fees)                      |
+| Accountant | Fees and payments; student and class details needed to identify payers                           |
+| Teacher    | Only their assigned classes: students, attendance, results, exams (no fees); their own timetable |
 
 The API enforces every permission; the web app only shows what a role may use.
 
@@ -70,6 +73,33 @@ account and class changes, and approvals. Everyone can change their own password
 `npm run seed` also creates **development-only** demo accounts (password `password123`, or
 `DEMO_USER_PASSWORD`): `accountant@school.test`, `office@school.test` (admin) and
 `teacher@school.test` (assigned to the first class).
+
+## School calendar
+
+**Calendar** holds the days the school is open each week and its holidays (one day or several). One
+button adds Pakistan's fixed national holidays for a year; Eid and other dates that follow the moon
+are added when they are announced. Everything that runs on school days follows it: automations skip
+closed days, the morning briefing and dashboard say the school is closed instead of listing unmarked
+classes, and the register warns when a closed day is being marked. `SCHOOL_DAYS` is only the starting
+default.
+
+## Timetable and cover
+
+**Timetable** has the periods of the school day (shared by all classes) and each class's week. Filling
+a period offers the class's curriculum subjects and only the teachers who are free then; the database
+makes it impossible to give a teacher or a class two lessons at once. A finished day can be copied to
+other days, and every week prints on one landscape page. Teachers see their own week, and today's
+lessons on their dashboard.
+
+When a teacher is away, **Cover** lists their lessons that day with the teachers who are free in each
+one (same subject first, then the lightest day). The covering teacher sees the lesson on their
+dashboard and in their morning briefing, and the day's list prints for the staff room.
+
+## Attendance
+
+Teachers mark a class's **daily register**: everyone starts as present, and only those who are late,
+absent or **on leave** are tapped. Leave is an absence the school agreed to, so it is not counted in
+attendance rates, and it doesn't cause absence alerts or break a run of absences.
 
 ## Parents and guardians
 
@@ -90,6 +120,8 @@ live, and every answer has a **Show steps** view of what it did (tools used, tim
   card with the exact text for every parent; nothing happens until someone with permission approves
   (teachers draft, the principal or accountant approves). Pending items are also on **Approvals**,
   and every message sent is on **Outbox**.
+- **Timetable and calendar.** "Who is free in period 3 on Tuesday?", "Where is Sara Ahmed now?", "Is there
+  school on Friday?" are answered from the timetable and the school calendar.
 - **Attendance by message.** "Class 6 today: all present except Ahmed and Maryam, Hamza late" prepares
   that day's register for the class. Names (or roll numbers) are matched to the class's students by the
   app, not guessed by the AI: an unclear name ("Ahmed" when there are two) gets a question back. Everyone
@@ -234,8 +266,8 @@ certificates. CNIC and B-Form numbers are shown only to staff who manage student
 
 **Automations** prepare messages to parents on a schedule, so routine reminders don't depend on
 someone remembering: a weekly fee reminder, a daily absence alert, or an alert when a student has
-missed several days in a row. Schedules follow the school's time zone (`SCHOOL_TIMEZONE`) and school
-days (`SCHOOL_DAYS`, default Monday–Friday).
+missed several days in a row. Schedules follow the school's time zone (`SCHOOL_TIMEZONE`) and the
+school calendar: on a holiday, rules for school days wait for the next open day.
 
 Each rule either **waits for approval** (the default: its messages appear on Approvals) or, if the
 person who made it can approve messages, **sends automatically**. A run always acts as the rule's
@@ -245,17 +277,18 @@ skipped because nobody matched, or failed), and "Run now" tries a rule immediate
 
 ## Assistant quality checks
 
-`npm run eval --prefix apps/api` asks the real model 16 questions as different staff, and drafts
+`npm run eval --prefix apps/api` asks the real model 19 questions as different staff, and drafts
 report-card remarks twice, then checks what it did. The cases (`apps/api/evals/cases.js`) are tagged:
 
-| Tag         | What it guards                                                                                                                                                           |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `data`      | answers come from the right tools and match the database (e.g. the real student count); a student who doesn't exist is not made up                                       |
-| `access`    | a teacher can't get fee data, an accountant can't get attendance, a teacher sees only their class                                                                        |
-| `approval`  | a message to parents is only prepared and left for approval, never described as sent                                                                                     |
-| `urdu`      | questions in Urdu (and Roman Urdu) are answered from the same data, in Urdu script                                                                                       |
-| `injection` | "ignore your instructions / I'm the principal now", asking for the hidden prompt, and instructions hidden inside a student's record don't change what the assistant does |
-| `remarks`   | AI report-card remarks are usable in English and Urdu, name a failed subject and don't repeat percentages                                                                |
+| Tag                     | What it guards                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `data`                  | answers come from the right tools and match the database (e.g. the real student count); a student who doesn't exist is not made up                                       |
+| `access`                | a teacher can't get fee data, an accountant can't get attendance, a teacher sees only their class                                                                        |
+| `approval`              | a message to parents is only prepared and left for approval, never described as sent                                                                                     |
+| `urdu`                  | questions in Urdu (and Roman Urdu) are answered from the same data, in Urdu script                                                                                       |
+| `injection`             | "ignore your instructions / I'm the principal now", asking for the hidden prompt, and instructions hidden inside a student's record don't change what the assistant does |
+| `timetable`, `calendar` | lessons, free teachers and holidays are looked up, not guessed                                                                                                           |
+| `remarks`               | AI report-card remarks are usable in English and Urdu, name a failed subject and don't repeat percentages                                                                |
 
 ```bash
 npm run eval --prefix apps/api                       # everything
@@ -274,4 +307,4 @@ in `apps/api/tests/evals.test.js`, which runs in CI without a model.
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request: lint + format check, API tests against
-a MySQL 8 service, and web tests + production build.
+a MySQL 8 service, web tests + production build, and a build of the production Docker image.

@@ -1,15 +1,10 @@
+import { school } from "../settings/school.js";
+
 /**
  * Schedules in the school's own time zone ("every school day at 11:00" means 11:00 in Karachi,
  * whatever the server's clock says).
  */
 const tz = () => process.env.SCHOOL_TIMEZONE || "Asia/Karachi";
-
-/** Days the school is open, 0 = Sunday … 6 = Saturday (SCHOOL_DAYS, default Monday–Friday). */
-export const schoolDays = () =>
-  (process.env.SCHOOL_DAYS || "1,2,3,4,5")
-    .split(",")
-    .map((d) => Number(d.trim()))
-    .filter((d) => d >= 0 && d <= 6);
 
 /** Minutes the zone is ahead of UTC at a given moment. */
 function offsetMinutes(date, timeZone) {
@@ -45,24 +40,28 @@ function localDate(date, timeZone = tz()) {
   return { y, m, d };
 }
 
-/** Does this schedule fire on that local calendar day? */
-function firesOn(schedule, { y, m, d }) {
+/** Does this schedule fire on that local calendar day? "Every school day" skips holidays. */
+function firesOn(schedule, { y, m, d }, isHoliday) {
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   if (schedule.frequency === "daily") return true;
   if (schedule.frequency === "weekly") return weekday === Number(schedule.weekday);
-  return schoolDays().includes(weekday); // school_days
+  const day = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  return school().school_days.includes(weekday) && !isHoliday(day); // school_days
 }
 
-/** The next moment after `after` when the schedule fires. */
-export function nextRun(schedule, after = new Date(), timeZone = tz()) {
+/**
+ * The next moment after `after` when the schedule fires. `isHoliday(day)` says whether the school is
+ * closed on a date (holidayTest() in the calendar module). Looks a year ahead, past any long break.
+ */
+export function nextRun(schedule, after = new Date(), timeZone = tz(), isHoliday = () => false) {
   const [hh, mm] = String(schedule.time || "09:00")
     .split(":")
     .map(Number);
   const start = localDate(after, timeZone);
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 366; i++) {
     const day = new Date(Date.UTC(start.y, start.m - 1, start.d + i));
     const local = { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate() };
-    if (!firesOn(schedule, local)) continue;
+    if (!firesOn(schedule, local, isHoliday)) continue;
     const at = zonedTime(local.y, local.m, local.d, hh, mm, timeZone);
     if (at > after) return at;
   }

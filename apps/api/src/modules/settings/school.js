@@ -1,7 +1,8 @@
 /**
  * The school's details (name, address, phone, bank account for challans, late fee fine, the language
- * parents get messages in, and how parents can pay online: the 1Bill biller prefix and the Raast ID). The principal edits them on the Settings page; anything left empty falls
- * back to the server settings.
+ * parents get messages in, how parents can pay online: the 1Bill biller prefix and the Raast ID, and
+ * the days the school is open). The principal edits them on the Settings and Calendar pages; anything
+ * left empty falls back to the server settings.
  * Kept in memory so messages and prompts can read them without a query; refreshed on change.
  */
 import pool from "../../db/pool.js";
@@ -19,7 +20,19 @@ const fromEnv = () => ({
   message_language: process.env.MESSAGE_LANGUAGE === "ur" ? "ur" : "en",
   onebill_prefix: process.env.ONEBILL_PREFIX || "",
   raast_id: process.env.RAAST_ID || "",
+  school_days: process.env.SCHOOL_DAYS || "1,2,3,4,5",
 });
+
+/** "1,2,3" → [1, 2, 3]: weekdays the school is open, 0 = Sunday … 6 = Saturday. */
+const parseDays = (text) => [
+  ...new Set(
+    String(text)
+      .split(",")
+      .filter((d) => d.trim() !== "")
+      .map(Number)
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+  ),
+];
 
 /** Current details: saved values first, server settings for anything not set. */
 export function school() {
@@ -35,6 +48,7 @@ export function school() {
     message_language: pick("message_language"), // parents without their own choice get messages in this
     onebill_prefix: pick("onebill_prefix"), // from 1LINK when the school registers as a 1Bill biller
     raast_id: pick("raast_id"), // the school account's IBAN or Raast alias
+    school_days: parseDays(pick("school_days")), // set on the Calendar page
     currency: process.env.CURRENCY || "USD",
     timezone: process.env.SCHOOL_TIMEZONE || "Asia/Karachi",
   };
@@ -45,7 +59,7 @@ export async function refreshSchool() {
   try {
     const [[row]] = await pool.query(
       `SELECT name, address, phone, bank_details, late_fine, sibling_discount, message_language,
-              onebill_prefix, raast_id FROM school_settings WHERE id = 1`
+              onebill_prefix, raast_id, school_days FROM school_settings WHERE id = 1`
     );
     saved = row ?? {};
   } catch (err) {
@@ -66,6 +80,7 @@ export async function updateSchool(changes, userId) {
     "message_language",
     "onebill_prefix",
     "raast_id",
+    "school_days",
   ].filter((k) => changes[k] !== undefined);
   if (fields.length) {
     const value = (k) =>

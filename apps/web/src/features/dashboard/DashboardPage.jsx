@@ -12,6 +12,8 @@ import Icon from "../../app/Icon.jsx";
 import TrendChart from "./TrendChart.jsx";
 import { describeActivity } from "../users/labels.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
+import { useCalendar } from "../calendar/api.js";
+import TodayLessons from "../timetable/TodayLessons.jsx";
 
 const ACTIONS = [
   { label: "New student", path: "/students", icon: "userPlus", permission: "students:write" },
@@ -81,7 +83,8 @@ function Insight({ level, title, text, open = false, children }) {
 }
 
 export default function DashboardPage() {
-  const { can } = useAuth();
+  const { can, user, school } = useAuth();
+  const { data: calendar } = useCalendar();
   const canFees = can("fees:read");
   const canReports = can("reports:read");
   const canAttendance = can("attendance:read");
@@ -116,12 +119,13 @@ export default function DashboardPage() {
           return { dir: d > 0 ? "up" : d < 0 ? "down" : "flat", text: `${d > 0 ? "+" : ""}${d} pts vs 30 days` };
         })()
       : { dir: "none", text: markedToday ? "Today" : "30-day average" };
+  const notMarked = canAttendance && attendance && !markedToday && calendar?.today.open;
   const actions = ACTIONS.filter((a) => can(a.permission));
   const insights = [
     canReports && flagged > 0,
     canFees && defaulters.length > 0,
     canDraft && pending.length > 0,
-    canAttendance && attendance && !markedToday,
+    notMarked,
   ].filter(Boolean).length;
 
   return (
@@ -129,7 +133,11 @@ export default function DashboardPage() {
       <header className="section__header">
         <div>
           <h1>School overview</h1>
-          <p className="section__subtitle">A clear view of your school, all in one place.</p>
+          <p className="section__subtitle">
+            {calendar && !calendar.today.open
+              ? `The school is closed today (${calendar.today.reason}).`
+              : "A clear view of your school, all in one place."}
+          </p>
         </div>
         <div className="section__actions">
           <QuickActionMenu actions={actions} />
@@ -183,6 +191,8 @@ export default function DashboardPage() {
           )}
         </StatCard>
       </div>
+
+      {user?.teacher_id && <TodayLessons timeZone={school?.timezone} />}
 
       <div className="overview">
         <div className="overview__main">
@@ -241,7 +251,10 @@ export default function DashboardPage() {
                   <strong className="mini__value">
                     {s.attendance30 === null || s.attendance30 === undefined ? "—" : `${s.attendance30}%`}
                   </strong>
-                  <span className="mini__note">{(attendance?.by_class ?? []).length} classes recorded</span>
+                  <span className="mini__note">
+                    {(attendance?.by_class ?? []).length} {attendance?.by_class?.length === 1 ? "class" : "classes"}{" "}
+                    recorded
+                  </span>
                 </div>
               </div>
             )}
@@ -326,7 +339,7 @@ export default function DashboardPage() {
                 </Link>
               </Insight>
             )}
-            {canAttendance && attendance && !markedToday && (
+            {notMarked && (
               <Insight level="info" title="Attendance not marked" text="No attendance has been marked for today yet.">
                 {can("attendance:write") && (
                   <Link className="btn ghost small" to="/attendance">

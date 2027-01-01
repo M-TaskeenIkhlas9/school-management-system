@@ -6,6 +6,7 @@ import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import logger from "./lib/logger.js";
+import pool from "./db/pool.js";
 
 import errorHandler from "./middleware/errorHandler.js";
 import auth from "./middleware/auth.js";
@@ -32,6 +33,8 @@ import onebillRoutes from "./modules/payments/onebill.routes.js";
 import automationRoutes from "./modules/automations/automations.routes.js";
 import settingsRoutes from "./modules/settings/settings.routes.js";
 import admissionRoutes from "./modules/admissions/admissions.routes.js";
+import calendarRoutes from "./modules/calendar/calendar.routes.js";
+import timetableRoutes from "./modules/timetable/timetable.routes.js";
 import whatsappBotRoutes from "./modules/whatsapp-bot/bot.routes.js";
 
 const app = express();
@@ -45,12 +48,15 @@ const corsOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173,http://l
 
 // ---------- Global middleware ----------
 app.disable("x-powered-by");
+// Behind a reverse proxy, TRUST_PROXY (how many proxies, usually 1) makes req.ip the visitor's address
+// instead of the proxy's, which the login limit and ONEBILL_ALLOWED_IPS depend on.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 app.use(helmet());
 app.use(cors({ origin: corsOrigins }));
 app.use(
   pinoHttp({
     logger,
-    autoLogging: { ignore: (req) => req.url === "/health" },
+    autoLogging: { ignore: (req) => req.url === "/health" || req.url === "/ready" },
     customLogLevel: (_req, res, err) =>
       err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info",
     customSuccessMessage: (req, res, ms) =>
@@ -68,7 +74,17 @@ app.use("/webhooks", webhookRoutes);
 app.use(express.json({ limit: "1mb" }));
 
 // ---------- Public routes ----------
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/health", (_req, res) => res.json({ status: "ok" })); // the process is up
+// Up and able to work: the database answers. For load balancers and container health checks.
+app.get("/ready", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ status: "ready" });
+  } catch (err) {
+    req.log?.error({ err }, "Not ready: the database does not answer");
+    res.status(503).json({ status: "unavailable" });
+  }
+});
 app.use("/auth", authRoutes);
 // 1LINK calls these when a parent pays a challan by 1Bill; they check 1LINK's own credentials.
 app.use("/billing/1bill", onebillRoutes);
@@ -86,6 +102,8 @@ app.use("/guardians", byMethod("students:read", "students:write"), guardianRoute
 app.use("/teachers", byMethod("teachers:read", "teachers:write"), teacherRoutes);
 app.use("/classrooms", byMethod("classes:read", "classes:write"), classroomRoutes);
 app.use("/curriculum", byMethod("classes:read", "classes:write"), curriculumRoutes);
+app.use("/calendar", byMethod("dashboard:read", "classes:write"), calendarRoutes);
+app.use("/timetable", byMethod("classes:read", "classes:write"), timetableRoutes);
 app.use("/attendance", byMethod("attendance:read", "attendance:write"), attendanceRoutes);
 app.use("/fees", byMethod("fees:read", "fees:write"), feeRoutes);
 app.use("/results", byMethod("results:read", "results:write"), resultRoutes);

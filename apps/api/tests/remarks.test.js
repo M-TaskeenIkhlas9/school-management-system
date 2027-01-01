@@ -114,7 +114,7 @@ beforeAll(async () => {
   );
   const [cards] = await pool.query("SELECT id, student_id FROM result_cards WHERE term = 'Final Term'");
   for (const c of cards) {
-    const key = Object.keys(ids).find((k) => ids[k] === c.student_id);
+    const key = ["ayesha", "bilal", "sneaky"].find((k) => ids[k] === c.student_id); // ids also holds classes
     ids[`${key}Card`] = c.id;
   }
 

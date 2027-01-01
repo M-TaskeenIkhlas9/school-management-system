@@ -1,6 +1,7 @@
 // Process entry point: validate config, ensure the first principal exists, listen,
 // and shut down cleanly (finish in-flight requests, close the DB pool) on SIGINT/SIGTERM.
 import app from "./app.js";
+import { webDist, withWebApp } from "./web.js";
 import logger from "./lib/logger.js";
 import pool from "./db/pool.js";
 import { assertConfig } from "./config/env.js";
@@ -20,8 +21,9 @@ async function start() {
   const stopAutomations = process.env.JOBS_WORKER === "off" ? () => {} : startAutomationClock();
 
   await refreshSchool(); // school name and details the principal saved
-  const server = app.listen(PORT, () => {
-    logger.info(`Server running on http://localhost:${PORT}`);
+  const dist = webDist();
+  const server = (dist ? withWebApp(app, dist) : app).listen(PORT, () => {
+    logger.info(`${dist ? "School system" : "API"} running on http://localhost:${PORT}`);
   });
 
   const shutdown = (signal) => {

@@ -9,7 +9,10 @@ import { schoolToday } from "../../config/env.js";
 import { formatMoney } from "../../messaging/audiences.js";
 import { getConsecutiveAbsent } from "../attendance/attendance.service.js";
 import * as actions from "../../agent/actions/actions.service.js";
+import { attended, countable } from "../attendance/rate.js";
+import { closedReason } from "../calendar/calendar.service.js";
 import { school } from "../settings/school.js";
+import { teacherDay } from "../timetable/timetable.service.js";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -59,13 +62,13 @@ async function attendancePart(classIds, today) {
   let previous = null;
   if (last.day) {
     const [[row]] = await pool.query(
-      `SELECT COUNT(*) AS total, SUM(a.status IN ('present','late')) AS attended, SUM(a.status = 'absent') AS absent
+      `SELECT SUM(${countable("a.status")}) AS total, SUM(${attended("a.status")}) AS attended, SUM(a.status = 'absent') AS absent
        FROM attendance a JOIN classrooms c ON c.id = a.classroom_id WHERE a.day = ? ${scope}`,
       params(dateOnly(last.day))
     );
     previous = {
       day: dateOnly(last.day),
-      rate: Math.round((Number(row.attended) / Number(row.total)) * 100),
+      rate: Number(row.total) ? Math.round((Number(row.attended) / Number(row.total)) * 100) : 100,
       absent: Number(row.absent),
     };
   }
@@ -89,11 +92,13 @@ async function attendancePart(classIds, today) {
 
 async function feesPart(today) {
   const yesterday = shiftDay(today, -1);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  // On the 1st, yesterday belongs to last month: read from whichever of the two starts earlier.
   const [[paid]] = await pool.query(
     `SELECT COALESCE(SUM(CASE WHEN paid_on = ? THEN amount + late_fine END), 0) AS yesterday,
-            COALESCE(SUM(amount + late_fine), 0) AS month
-     FROM fee_payments WHERE paid_on >= ? AND paid_on <= ?`,
-    [yesterday, `${today.slice(0, 7)}-01`, today]
+            COALESCE(SUM(CASE WHEN paid_on >= ? THEN amount + late_fine END), 0) AS month
+     FROM fee_payments WHERE paid_on >= LEAST(?, ?) AND paid_on <= ?`,
+    [yesterday, monthStart, yesterday, monthStart, today]
   );
   const [[overdue]] = await pool.query(
     `SELECT COALESCE(SUM(f.amount_due - f.amount_paid), 0) AS amount, COUNT(DISTINCT f.student_id) AS students
@@ -123,6 +128,9 @@ export async function buildBriefing(user, today = schoolToday()) {
   const lines = [`*Good morning – ${school().name || "your school"}*`, longDate(today)];
   const summary = [`${school().name || "School"}, ${shortDate(today)}`];
 
+  const closed = await closedReason(today);
+  if (closed) lines.push(`The school is closed today (${closed}).`);
+
   const att = can("attendance:read") ? await attendancePart(user.classIds, today) : null;
   if (att) {
     lines.push("", "*Attendance*");
@@ -131,19 +139,31 @@ export async function buildBriefing(user, today = schoolToday()) {
         `- ${shortDate(att.previous.day)}: ${att.previous.rate}% present, ${plural(att.previous.absent, "absent", "absent")}`
       );
     }
-    lines.push(
-      att.unmarked.length
-        ? `- Today: ${att.marked} of ${plural(att.classes, "class", "classes")} marked (not yet: ${att.unmarked.join(", ")})`
-        : `- Today: all ${plural(att.classes, "class", "classes")} marked`
-    );
+    if (!closed) {
+      lines.push(
+        att.unmarked.length
+          ? `- Today: ${att.marked} of ${plural(att.classes, "class", "classes")} marked (not yet: ${att.unmarked.join(", ")})`
+          : `- Today: all ${plural(att.classes, "class", "classes")} marked`
+      );
+    }
     if (att.streaks) lines.push(`- ${plural(att.streaks, "student")} absent 3+ school days in a row`);
     summary.push(
       `Attendance: ${att.previous ? `${att.previous.rate}% present on ${shortDate(att.previous.day)}` : "nothing marked yet"}` +
-        `, ${att.marked}/${att.classes} classes marked today` +
+        (closed ? `, closed today (${closed})` : `, ${att.marked}/${att.classes} classes marked today`) +
         (att.streaks ? `, ${att.streaks} absent 3+ days running` : "")
     );
   } else {
     summary.push("Attendance: -");
+  }
+
+  // A teacher's own lessons today, with any cover.
+  const lessons = user.teacherId && !closed ? (await teacherDay(user.teacherId, today)).lessons : [];
+  if (lessons.length) {
+    lines.push("", "*Your lessons today*");
+    for (const l of lessons) {
+      const cover = l.covered_by ? ` – covered by ${l.covered_by}` : l.covering_for ? ` – for ${l.covering_for}` : "";
+      lines.push(`- ${l.period.starts_at} ${l.class_name}, ${l.subject}${cover}`);
+    }
   }
 
   const fees = can("fees:read") ? await feesPart(today) : null;

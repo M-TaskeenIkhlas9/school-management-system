@@ -1,4 +1,5 @@
 /** Human words for roles, permissions and audit entries. */
+import { displayDate, formatCurrency } from "../../lib/format.js";
 
 export const ROLE_LABEL = { principal: "Principal", admin: "Admin", accountant: "Accountant", teacher: "Teacher" };
 
@@ -45,8 +46,24 @@ export const ACTIVITY_KINDS = [
   ["user.", "Account changes"],
   ["teacher.", "Class assignments"],
   ["action.", "Approvals"],
+  ["fees.", "Fees & payments"],
+  ["attendance.", "Attendance"],
+  ["admissions.", "Admissions & leaving"],
+  ["calendar.", "School calendar"],
+  ["timetable.", "Timetable"],
   ["automation.", "Automations"],
 ];
+
+const ACTION_LABEL = {
+  record_fee_payment: "a fee payment",
+  mark_attendance: "a class register",
+  send_parent_messages: "a message to parents",
+};
+const actionLabel = (type) => ACTION_LABEL[type] ?? "an action";
+const count = (n, one, many = `${one}s`) => `${n ?? 0} ${n === 1 ? one : many}`;
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const holiday = (d) =>
+  `${d.name} (${displayDate(d.starts_on)}${d.ends_on && d.ends_on !== d.starts_on ? ` to ${displayDate(d.ends_on)}` : ""})`;
 
 /** One line describing an audit entry. */
 export function describeActivity(a) {
@@ -76,7 +93,7 @@ export function describeActivity(a) {
     case "teacher.classes.set":
       return `Set classes of teacher #${a.entity_id} (${d.classroom_ids?.length ?? 0})`;
     case "action.propose":
-      return `Prepared ${d.type === "record_fee_payment" ? "a fee payment" : "a message to parents"} for approval`;
+      return `Prepared ${actionLabel(d.type)} for approval`;
     case "action.edit":
       return "Edited a prepared message";
     case "automation.create":
@@ -92,9 +109,63 @@ export function describeActivity(a) {
     case "automation.run":
       return `Ran an automation by hand (${d.status})`;
     case "action.approve":
-      return `Approved ${d.type === "record_fee_payment" ? "a fee payment" : "a message to parents"}`;
+      return `Approved ${actionLabel(d.type)}`;
     case "action.reject":
       return "Rejected a prepared action";
+    case "user.password_reset_cli":
+      return `Password of ${target} was reset on the server`;
+    case "students.import":
+      return `Imported ${count(d.added, "student")} from a file`;
+    case "attendance.register":
+      return `Marked a register: ${d.present ?? 0} present, ${d.late ?? 0} late, ${d.absent ?? 0} absent${d.leave ? `, ${d.leave} on leave` : ""}`;
+    case "results.remarks":
+      return `Saved ${count(d.saved, "report-card remark")} for ${d.term}`;
+    case "settings.school":
+      return "Changed the school's details";
+    case "admissions.promote":
+      return d.to ? "Promoted a class" : "Passed out a class";
+    case "admissions.leave":
+      return `Issued School Leaving Certificate no. ${d.slc_number}`;
+    case "admissions.readmit":
+      return "Admitted a former student again";
+    case "fees.generate":
+      return `Created ${count(d.created, "fee")} for ${d.month}`;
+    case "fees.payment":
+      return `Received a fee payment of ${formatCurrency(d.amount)}`;
+    case "fees.family_payment":
+      return `Received a family payment of ${formatCurrency(d.amount)} for ${count(d.fees, "fee")}`;
+    case "fees.delete":
+      return "Removed a fee record";
+    case "fees.concession":
+      return "Gave a student a fee concession";
+    case "fees.concession_end":
+      return "Ended a fee concession";
+    case "fees.online_import":
+      return "Imported online payments from a bank file";
+    case "fees.online_match":
+      return "Matched an online payment to a fee";
+    case "fees.online_ignore":
+      return "Set an online payment aside";
+    case "calendar.school_days":
+      return `Set the school days: ${(d.school_days ?? []).map((n) => SHORT_DAYS[n]).join(", ")}`;
+    case "calendar.holiday.add":
+      return `Added the holiday ${holiday(d)}`;
+    case "calendar.holiday.update":
+      return `Changed the holiday ${holiday(d)}`;
+    case "calendar.holiday.remove":
+      return `Removed the holiday ${holiday(d)}`;
+    case "calendar.holiday.national":
+      return `Added ${count(d.added, "national holiday")} for ${d.year}`;
+    case "timetable.periods":
+      return `Changed the periods of the school day (${d.periods})`;
+    case "timetable.cover":
+      return `Gave ${d.teacher} a cover lesson in ${d.class} on ${displayDate(d.day)}`;
+    case "whatsapp.link_code":
+      return "Asked for a code to use the assistant on WhatsApp";
+    case "whatsapp.link":
+      return "Connected WhatsApp to their account";
+    case "whatsapp.unlink":
+      return "Disconnected WhatsApp from their account";
     default:
       return a.action;
   }

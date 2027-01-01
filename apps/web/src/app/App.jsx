@@ -19,6 +19,8 @@ import OutboxPage from "../features/actions/OutboxPage.jsx";
 import UsersPage from "../features/users/UsersPage.jsx";
 import AccountPage from "../features/account/AccountPage.jsx";
 import AutomationsPage from "../features/automations/AutomationsPage.jsx";
+import CalendarPage from "../features/calendar/CalendarPage.jsx";
+import TimetablePage from "../features/timetable/TimetablePage.jsx";
 
 // Every page with the permission required to open it.
 const pages = [
@@ -28,6 +30,8 @@ const pages = [
   { path: "teachers", element: <TeachersPage />, permission: "teachers:read" },
   { path: "classes", element: <ClassesPage />, permission: "classes:read" },
   { path: "ai-center", element: <AiCenterPage />, permission: "assistant:use" },
+  { path: "timetable", element: <TimetablePage />, permission: "classes:read" },
+  { path: "calendar", element: <CalendarPage />, permission: "dashboard:read" },
   { path: "exams", element: <ExamsPage />, permission: "exams:read" },
   { path: "attendance", element: <AttendancePage />, permission: "attendance:read" },
   { path: "results", element: <ResultsPage />, permission: "results:read" },

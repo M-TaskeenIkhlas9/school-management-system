@@ -78,7 +78,7 @@ export default [
   {
     name: "prepare_attendance",
     description:
-      "Prepare a class's attendance for a day (default today) for confirmation. List who is absent and who is late " +
+      "Prepare a class's attendance for a day (default today) for confirmation. List who is absent, late or on leave (the family told the school) " +
       "by name or roll number, exactly as the user said them; everyone else in the class is marked present. " +
       "Nothing is saved until the user approves. Marking a day again corrects it. If a name is unclear the " +
       "error lists the class's students: ask the user which one they meant.",
@@ -88,11 +88,12 @@ export default [
       date: isoDate.optional().describe("YYYY-MM-DD, default today; never a future day"),
       absent: z.array(z.string().min(1).max(100)).max(200).optional(),
       late: z.array(z.string().min(1).max(100)).max(200).optional(),
+      leave: z.array(z.string().min(1).max(100)).max(200).optional(),
     }),
     label: (i) => `Preparing attendance for ${i.class_name}`,
-    async run({ class_name, date, absent, late }, ctx) {
+    async run({ class_name, date, absent, late, leave }, ctx) {
       const room = await resolveClass(ctx, class_name);
-      return proposeFor("mark_attendance", { classroom_id: room.id, day: date, absent, late }, ctx);
+      return proposeFor("mark_attendance", { classroom_id: room.id, day: date, absent, late, leave }, ctx);
     },
   },
   {

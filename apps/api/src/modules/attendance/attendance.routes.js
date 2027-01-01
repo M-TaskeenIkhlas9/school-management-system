@@ -7,7 +7,7 @@ import { createError } from "../../middleware/errorHandler.js";
 import { assertClassAccess, assertStudentInClass, classScope } from "../../middleware/access.js";
 import { audit } from "../../lib/audit.js";
 
-const status = z.enum(["present", "absent", "late"]);
+const status = z.enum(["present", "absent", "late", "leave"]);
 
 const createAttendanceSchema = z.object({
   student_id: requiredId(),

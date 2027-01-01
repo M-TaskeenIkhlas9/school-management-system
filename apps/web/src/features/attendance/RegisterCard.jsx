@@ -5,11 +5,14 @@ import { keys } from "../../api/queries.js";
 import { useToast } from "../../components/Toast.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Avatar from "../../components/Avatar.jsx";
+import { useCalendar } from "../calendar/api.js";
+import { WEEKDAYS, holidayOn, weekdayOf } from "../calendar/dates.js";
 
 const STATUSES = [
   ["present", "P", "Present"],
   ["late", "L", "Late"],
   ["absent", "A", "Absent"],
+  ["leave", "Lv", "On leave"],
 ];
 
 /** Today's date in the school's time zone, as YYYY-MM-DD. */
@@ -17,7 +20,7 @@ const todayIn = (timeZone) => new Intl.DateTimeFormat("en-CA", { timeZone }).for
 
 /**
  * The daily class register: every student in roll-number order, all Present to start with, so the
- * teacher only taps the absent and late ones and saves once. Re-opening a day shows what was saved.
+ * teacher only taps the others (late, absent, on leave) and saves once. Re-opening a day shows what was saved.
  */
 export default function RegisterCard({ classrooms, timeZone }) {
   const toast = useToast();
@@ -47,6 +50,13 @@ export default function RegisterCard({ classrooms, timeZone }) {
   const alreadySaved = students.some((s) => s.status);
   const counts = STATUSES.map(([key, , label]) => [label, Object.values(marks).filter((m) => m === key).length]);
 
+  const { data: calendar } = useCalendar();
+  const closed =
+    calendar && day
+      ? (holidayOn(calendar.holidays, day)?.name ??
+        (calendar.school_days.includes(weekdayOf(day)) ? null : WEEKDAYS[weekdayOf(day)]))
+      : null;
+
   const save = async () => {
     setSaving(true);
     try {
@@ -55,7 +65,9 @@ export default function RegisterCard({ classrooms, timeZone }) {
         day,
         entries: students.map((s) => ({ student_id: s.student_id, status: marks[s.student_id] ?? "present" })),
       });
-      toast.success(`Register saved: ${result.present} present, ${result.late} late, ${result.absent} absent`);
+      toast.success(
+        `Register saved: ${result.present} present, ${result.late} late, ${result.absent} absent, ${result.leave} on leave`
+      );
       queryClient.invalidateQueries({ queryKey: keys.attendance });
       queryClient.invalidateQueries({ queryKey: ["attendance", "register"] });
       queryClient.invalidateQueries({ queryKey: keys.dashboard });
@@ -81,7 +93,7 @@ export default function RegisterCard({ classrooms, timeZone }) {
       <div className="card__head">
         <div>
           <h2>Daily register</h2>
-          <p>Everyone starts as present — tap only those who are late or absent, then save.</p>
+          <p>Everyone starts as present. Tap only those who are late, absent or on leave, then save.</p>
         </div>
         <div className="register-card__pickers">
           <select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
@@ -101,6 +113,12 @@ export default function RegisterCard({ classrooms, timeZone }) {
           />
         </div>
       </div>
+
+      {closed && (
+        <p className="register-card__note register-card__closed">
+          The school is closed on this day ({closed}). Mark it only if the class really came.
+        </p>
+      )}
 
       {alreadySaved && (
         <p className="register-card__note">
