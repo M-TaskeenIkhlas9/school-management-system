@@ -8,6 +8,10 @@ browser ──► apps/web (Vite, :5173) ──/api/*──► apps/api (Express
                                        (dev proxy strips /api)
 ```
 
+In production one process does both: `src/web.js` serves the built web app and mounts the API under
+`/api` (see [deployment.md](deployment.md)). `/webhooks`, `/billing/1bill`, `/health` and `/ready`
+keep their addresses without the prefix, because banks and message providers call them.
+
 ## Repository layout
 
 ```
@@ -16,6 +20,8 @@ apps/
 │   ├── src/
 │   │   ├── app.js              Express app: middleware + route mounting (no side effects)
 │   │   ├── server.js           Entry point: config check, first principal, listen, graceful shutdown
+│   │   ├── web.js              production: the web app and the API on one address
+│   │   ├── cli/                commands for the server itself (reset-password)
 │   │   ├── config/env.js       assertConfig(), schoolToday() (school-timezone date)
 │   │   ├── db/
 │   │   │   ├── pool.js         mysql2 connection pool
@@ -41,7 +47,10 @@ apps/
         ├── lib/                format helpers, useLookups (id → name/class)
         ├── features/<page>/    one folder per page (dashboard, students, fees, …)
         └── styles/global.css
-docs/                           this file
+docs/                           this file, deployment.md
+scripts/                        backup.sh, restore.sh
+Dockerfile                      the whole system in one image
+docker-compose.prod.yml         a school's server: the system and its database
 docker-compose.yml              local MySQL
 package.json                    root scripts: npm run dev / test / migrate / seed
 ```
@@ -58,6 +67,12 @@ package.json                    root scripts: npm run dev / test / migrate / see
 - **Multi-row writes use transactions** (student + enrollment, batch results, exam + questions, family payments,
   promotion, teacher class assignments). New code uses `inTransaction()` from `db/transaction.js`.
 - **Dates:** "today" is `schoolToday()` (SCHOOL_TIMEZONE), never UTC `toISOString()` or MySQL `CURDATE()`.
+- **School days:** "is the school open on this day" is `closedReason(day)` from `modules/calendar`
+  (weekly school days and holidays), never a hard-coded weekend.
+- **Attendance rates:** always `attended()` / `countable()` from `modules/attendance/rate.js`; leave
+  counts neither for nor against a student.
+- **Timetable:** unique keys on `timetable_lessons` and `timetable_cover` are what prevent a double
+  booking; the service only turns the database's refusal into a sentence that says who is busy.
 - **Schema changes:** add `src/db/migrations/NNN_description.sql`, run `npm run migrate`.
 
 ## Frontend conventions
@@ -111,4 +126,6 @@ GET /assistant/runs/:id                             (trace: every model/tool ste
 - Tables: `agent_conversations`, `agent_messages`, `agent_runs`, `agent_run_steps`.
 - Tool output is trimmed (`context/shrink.js`) and wrapped as `{"data": …}`; the prompt tells the
   model to treat it as data, never instructions.
-- Read-only in M1. Next (M2): approval-gated actions, job queue, email/WhatsApp/SMS channels.
+- `actions/`: what the assistant may prepare but never do by itself (messages, payments, a register).
+  An action is stored with its exact preview and runs only after someone with the permission approves
+  it, with the checks repeated at that moment. Messages then go through the job queue and `messaging/`.

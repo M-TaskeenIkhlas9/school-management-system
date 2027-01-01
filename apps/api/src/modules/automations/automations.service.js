@@ -12,6 +12,7 @@ import { loadUserContext } from "../../middleware/auth.js";
 import { schoolToday } from "../../config/env.js";
 import * as actions from "../../agent/actions/actions.service.js";
 import { describeSchedule, nextRun } from "./schedule.js";
+import { closedReason, holidayTest } from "../calendar/calendar.service.js";
 import { sendBriefing } from "../whatsapp-bot/bot.service.js";
 
 export const KINDS = {
@@ -37,6 +38,9 @@ export const KINDS = {
     toCreator: true,
   },
 };
+
+/** When a rule runs next, skipping the school's holidays. */
+const nextRunOf = async (schedule, after = new Date()) => nextRun(schedule, after, undefined, await holidayTest());
 
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
 
@@ -91,7 +95,7 @@ export async function get(user, id) {
 export async function create(user, input) {
   const data = KINDS[input.kind]?.toCreator ? { ...input, mode: "auto" } : input; // nothing to approve
   assertAllowed(user, data);
-  const next = nextRun(data.schedule);
+  const next = await nextRunOf(data.schedule);
   const [res] = await pool.execute(
     `INSERT INTO automations (name, kind, schedule, options, mode, created_by, next_run_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -114,7 +118,7 @@ export async function update(user, id, changes) {
       JSON.stringify(changes.options ?? current.options),
       merged.mode,
       active ? 1 : 0,
-      active ? nextRun(merged.schedule) : null,
+      active ? await nextRunOf(merged.schedule) : null,
       id,
     ]
   );
@@ -149,6 +153,12 @@ export async function runAutomation(automation, trigger = "schedule") {
   const user = await loadUserContext(automation.created_by);
   if (!user) return record("failed", { note: "The person who made this rule can no longer sign in." });
   const req = { user, ip: null };
+
+  // Also covers a rule that was already due when today was made a holiday.
+  if (trigger === "schedule" && automation.schedule.frequency === "school_days") {
+    const closed = await closedReason();
+    if (closed) return record("skipped", { note: `The school is closed today (${closed}).` });
+  }
 
   if (KINDS[automation.kind].toCreator) {
     try {
@@ -199,6 +209,7 @@ export async function runNow(user, id) {
  * transaction first, so two servers (or a slow run) can never send the same reminder twice.
  */
 export async function runDueAutomations(now = new Date()) {
+  const isHoliday = await holidayTest();
   const conn = await pool.getConnection();
   let due = [];
   try {
@@ -209,7 +220,10 @@ export async function runDueAutomations(now = new Date()) {
     );
     for (const row of rows) {
       const schedule = parse(row.schedule);
-      await conn.execute("UPDATE automations SET next_run_at = ? WHERE id = ?", [nextRun(schedule, now), row.id]);
+      await conn.execute("UPDATE automations SET next_run_at = ? WHERE id = ?", [
+        nextRun(schedule, now, undefined, isHoliday),
+        row.id,
+      ]);
     }
     await conn.commit();
     due = rows.map(hydrate);
@@ -222,6 +236,26 @@ export async function runDueAutomations(now = new Date()) {
   const results = [];
   for (const automation of due) results.push(await runAutomation(automation, "schedule"));
   return results;
+}
+
+/**
+ * After the calendar changes, move rules that run on school days to their new next day. Rules already
+ * due are left for the clock.
+ */
+export async function rescheduleSchoolDayRules(now = new Date()) {
+  const isHoliday = await holidayTest();
+  const [rows] = await pool.query(
+    "SELECT id, schedule FROM automations WHERE is_active = 1 AND (next_run_at IS NULL OR next_run_at > ?)",
+    [now]
+  );
+  for (const row of rows) {
+    const schedule = parse(row.schedule);
+    if (schedule.frequency !== "school_days") continue;
+    await pool.execute("UPDATE automations SET next_run_at = ? WHERE id = ?", [
+      nextRun(schedule, now, undefined, isHoliday),
+      row.id,
+    ]);
+  }
 }
 
 /** Check for due rules every minute (AUTOMATIONS_POLL_MS). */

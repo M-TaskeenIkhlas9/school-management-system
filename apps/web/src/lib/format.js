@@ -34,6 +34,7 @@ export const displayDate = (value) => {
 /** Map a status/priority word to a badge colour class. */
 export const badgeClass = (value) => {
   const v = String(value || "").toLowerCase();
+  if (v === "leave") return "leave";
   if (v.includes("high") || v.includes("danger") || v.includes("absent") || v.includes("overdue")) return "danger";
   if (
     v.includes("medium") ||

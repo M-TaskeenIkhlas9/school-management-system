@@ -16,6 +16,7 @@ const STATUSES = [
   ["present", "Present"],
   ["late", "Late"],
   ["absent", "Absent"],
+  ["leave", "On leave"],
 ];
 
 export default function AttendancePage() {
@@ -147,7 +148,9 @@ export default function AttendancePage() {
                   </td>
                   <td>{displayDate(row.day)}</td>
                   <td>
-                    <span className={`badge ${badgeClass(row.status)}`}>{row.status}</span>
+                    <span className={`badge ${badgeClass(row.status)}`}>
+                      {row.status === "leave" ? "On leave" : row.status}
+                    </span>
                   </td>
                 </tr>
               ))}

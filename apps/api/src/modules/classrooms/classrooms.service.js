@@ -1,9 +1,11 @@
 import pool from "../../db/pool.js";
+import { inTransaction } from "../../db/transaction.js";
 
 export async function getAll({ classIds = null } = {}) {
   if (classIds && !classIds.length) return [];
   const [rows] = await pool.query(
-    `SELECT * FROM classrooms WHERE is_active = 1 ${classIds ? "AND id IN (?)" : ""} ORDER BY id DESC`,
+    `SELECT * FROM classrooms WHERE is_active = 1 ${classIds ? "AND id IN (?)" : ""}
+     ORDER BY CAST(REGEXP_SUBSTR(grade, '[0-9]+') AS UNSIGNED), name, section, id`,
     classIds ? [classIds] : []
   );
   return rows;
@@ -37,6 +39,10 @@ export async function update(id, data) {
   return getById(id);
 }
 
+/** Close a class. Its timetable goes with it, which frees its teachers in those periods. */
 export async function remove(id) {
-  await pool.execute("UPDATE classrooms SET is_active = 0 WHERE id = ?", [id]);
+  await inTransaction(async (conn) => {
+    await conn.execute("UPDATE classrooms SET is_active = 0 WHERE id = ?", [id]);
+    await conn.execute("DELETE FROM timetable_lessons WHERE classroom_id = ?", [id]);
+  });
 }

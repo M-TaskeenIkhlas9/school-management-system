@@ -67,3 +67,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  image:
+    name: Production image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t edumanage-app .

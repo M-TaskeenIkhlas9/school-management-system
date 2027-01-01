@@ -5,6 +5,7 @@ import attendanceTools from "./attendance.js";
 import resultTools from "./results.js";
 import feeTools from "./fees.js";
 import reportTools from "./reports.js";
+import timetableTools from "./timetable.js";
 import actionTools from "./actions.js";
 
 export { ToolError } from "./helpers.js";
@@ -20,6 +21,7 @@ export const ALL_TOOLS = [
   ...resultTools,
   ...feeTools,
   ...reportTools,
+  ...timetableTools,
   ...actionTools,
 ];
 

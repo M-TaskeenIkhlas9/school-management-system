@@ -188,6 +188,18 @@ describe("the morning briefing", () => {
     for (const part of summary) expect(part).not.toMatch(/\n/);
   });
 
+  it("counts yesterday's fees on the 1st of a month, when yesterday was last month", async () => {
+    const [[fee]] = await pool.execute("SELECT id FROM fee_ledgers WHERE student_id = ? LIMIT 1", [ids.ali]);
+    for (const [amount, day] of [
+      [90, "2026-02-28"],
+      [40, "2026-03-01"],
+    ]) {
+      await pool.execute("INSERT INTO fee_payments (fee_id, amount, paid_on) VALUES (?, ?, ?)", [fee.id, amount, day]);
+    }
+    const { text } = await buildBriefing(await loadUserContext(ids.principal), "2026-03-01");
+    expect(text).toContain("- Collected yesterday: $90.00 (this month $40.00)");
+  });
+
   it("gives a teacher only their classes' attendance, and nothing about fees", async () => {
     const { text, summary } = await buildBriefing(await loadUserContext(ids.teacher));
     expect(text).toContain("- Today: all 1 class marked");

@@ -1,5 +1,6 @@
 import { school as currentSchool } from "../../modules/settings/school.js";
 import { schoolToday } from "../../config/env.js";
+import { WEEKDAYS, weekdayOf } from "../../modules/calendar/calendar.service.js";
 
 const ROLE_SCOPE = {
   principal: "the whole school",
@@ -25,7 +26,7 @@ export function systemPrompt({ user, tools, classNames, channel = "web" }) {
       ? `only their classes (${classNames.length ? classNames.join(", ") : "none assigned yet"})`
       : ROLE_SCOPE[user.role];
   return `You are the office assistant of ${school}, inside its school management system.
-Today is ${schoolToday()}. You are helping ${user.username}, whose role is ${user.role}; they can see ${scope}.
+Today is ${WEEKDAYS[weekdayOf(schoolToday())]}, ${schoolToday()}. You are helping ${user.username}, whose role is ${user.role}; they can see ${scope}.
 
 How to work:
 - Answer from data. Use the tools to look things up; never invent students, numbers, dates or fees.

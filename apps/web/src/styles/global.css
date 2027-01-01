@@ -79,6 +79,7 @@
   --brand-ink: #7aa7ff;
   --brand-tint: #16264a;
   --on-brand: #ffffff;
+  --blue: #7aa7ff;
   --blue-tint: #16264a;
   --violet: #a78bfa;
   --violet-tint: #241a45;
@@ -172,6 +173,30 @@ h3 {
 
 .danger-text {
   color: var(--bad) !important;
+}
+
+/* Read by screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .print-only {
+    display: block;
+  }
+
+  .no-print {
+    display: none !important;
+  }
 }
 
 /* ───────────────────────────── App shell ───────────────────────────── */
@@ -472,8 +497,11 @@ h3 {
   place-items: center;
   width: 42px;
   height: 42px;
+  border: 0;
   border-radius: 12px;
+  background: none;
   color: var(--ink-2);
+  cursor: pointer;
   transition: background 160ms var(--ease);
 }
 
@@ -644,6 +672,7 @@ h3 {
 
 .section__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
@@ -674,8 +703,10 @@ h3 {
 
 .section__actions {
   display: flex;
+  flex: none;
   gap: 10px;
   flex-wrap: wrap;
+  max-width: 100%;
 }
 
 /* ───────────────────────────── Cards ───────────────────────────── */
@@ -1062,6 +1093,11 @@ tbody tr:has(.student-cell) {
   color: var(--bad);
 }
 
+.badge.leave {
+  background: var(--violet-tint);
+  color: var(--violet);
+}
+
 .badge.info,
 .badge.primary {
   background: var(--info-tint);
@@ -1126,6 +1162,11 @@ tbody tr:has(.student-cell) {
 .tile--amber {
   background: var(--amber-tint);
   color: var(--amber);
+}
+
+.tile--teal {
+  background: var(--teal-tint);
+  color: var(--teal);
 }
 
 .tile--rose {
@@ -1549,7 +1590,14 @@ kbd {
   background: var(--paper);
 }
 
+.segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 .segmented button {
+  flex: none;
   padding: 6px 14px;
   white-space: nowrap;
   border: 0;
@@ -2667,6 +2715,10 @@ kbd {
     align-items: flex-start;
   }
 
+  .section__title {
+    flex: none;
+  }
+
   .section__header h1 {
     font-size: 26px;
   }
@@ -2781,6 +2833,7 @@ kbd {
 /* ───────────────────────────── Shared page pieces ───────────────────────────── */
 
 .section__title {
+  flex: 1 1 340px; /* many actions go on a row of their own instead of squeezing the title */
   display: flex;
   align-items: center;
   gap: 16px;
@@ -3325,7 +3378,7 @@ kbd {
 .register-list {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -3349,6 +3402,11 @@ kbd {
 .register-list li.is-late {
   border-color: color-mix(in srgb, var(--warn) 35%, var(--rule));
   background: var(--warn-tint);
+}
+
+.register-list li.is-leave {
+  border-color: color-mix(in srgb, var(--violet) 35%, var(--rule));
+  background: var(--violet-tint);
 }
 
 .register-list__roll {
@@ -3410,6 +3468,17 @@ kbd {
   background: var(--bad);
   border-color: var(--bad);
   color: #fff;
+}
+
+.mark--leave.is-on {
+  background: var(--violet);
+  border-color: var(--violet);
+  color: #fff;
+}
+
+.register-card__closed {
+  background: var(--amber-tint);
+  color: var(--amber);
 }
 
 .register-card__save {

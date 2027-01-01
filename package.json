@@ -11,6 +11,8 @@
     "test": "npm test --prefix apps/api && npm test --prefix apps/web",
     "migrate": "npm run migrate --prefix apps/api",
     "seed": "npm run seed --prefix apps/api",
+    "reset-password": "npm run reset-password --prefix apps/api --",
+    "prod:up": "docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build",
     "db:up": "docker compose up -d mysql",
     "lint": "eslint apps",
     "lint:fix": "eslint apps --fix",

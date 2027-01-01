@@ -3,6 +3,7 @@ import { schoolToday } from "../../config/env.js";
 import { createError } from "../../middleware/errorHandler.js";
 import * as guardianService from "../guardians/guardians.service.js";
 import { inTransaction } from "../../db/transaction.js";
+import { attended, countable } from "../attendance/rate.js";
 
 // The student's primary guardian, exposed as flat guardian_* fields for list views and forms.
 const PRIMARY_GUARDIAN_JOIN = `
@@ -65,9 +66,7 @@ export async function getProfile(id) {
 
   // Attendance %
   const [attRows] = await pool.execute(
-    `SELECT COUNT(*) as total,
-            SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) as present_count
-     FROM attendance WHERE student_id = ?`,
+    `SELECT SUM(${countable()}) AS total, SUM(${attended()}) AS present_count FROM attendance WHERE student_id = ?`,
     [id]
   );
   const att = attRows[0];

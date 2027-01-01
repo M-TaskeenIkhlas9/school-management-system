@@ -1,0 +1,12 @@
+# Only what the image needs; never secrets or local data.
+*
+!apps
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.db
+apps/api/data
+apps/api/tests
+apps/api/evals

@@ -1,0 +1,50 @@
+# The school's server: the system and its database. Full steps: docs/deployment.md
+#   cp .env.production.example .env.production     (then fill it in)
+#   npm run prod:up
+name: edumanage
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: edumanage-db
+    restart: unless-stopped
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes" # nothing needs root; the app's own user owns its database
+      MYSQL_DATABASE: school_management
+      MYSQL_USER: edumanage
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.production}
+    volumes:
+      - school-data:/var/lib/mysql
+    # Over TCP: while a new database is still being set up, MySQL listens only on its socket.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  app:
+    build: .
+    image: edumanage-app
+    container_name: edumanage-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: edumanage
+      DB_NAME: school_management
+      DB_TRUST_NETWORK: "true" # only these two containers are on this network
+    # Only this computer by default: put a web server with https in front of it, or set
+    # HTTP_BIND=0.0.0.0 to use it on the school's own network.
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-4000}:4000"
+
+volumes:
+  school-data:

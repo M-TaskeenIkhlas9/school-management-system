@@ -12,19 +12,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import mysql from "mysql2/promise";
+import { dbConfig } from "./config.js";
 
 const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "migrations");
 
 export async function migrate({ database = process.env.DB_NAME || "school_management", log = console.log } = {}) {
   if (!/^[A-Za-z0-9_]+$/.test(database)) throw new Error(`Invalid database name: ${database}`);
 
-  const conn = await mysql.createConnection({
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD || "",
-    multipleStatements: true,
-  });
+  const conn = await mysql.createConnection({ ...dbConfig(), multipleStatements: true });
 
   try {
     await conn.query(`CREATE DATABASE IF NOT EXISTS \`${database}\``);

@@ -62,7 +62,11 @@ export const isoDate = () =>
   z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}/, "must be a date (YYYY-MM-DD)")
-    .transform((s) => s.slice(0, 10));
+    .transform((s) => s.slice(0, 10))
+    .refine((s) => {
+      const d = new Date(`${s}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s); // no 31 February
+    }, "is not a real date");
 
 export const optionalDate = () => z.preprocess(emptyToNull, isoDate().nullish());
 

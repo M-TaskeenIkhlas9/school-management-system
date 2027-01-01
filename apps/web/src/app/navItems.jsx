@@ -8,6 +8,8 @@ export const navGroups = [
     items: [
       { path: "/dashboard", permission: "dashboard:read", label: "Dashboard", icon: "dashboard" },
       { path: "/attendance", permission: "attendance:read", label: "Attendance", icon: "attendance" },
+      { path: "/timetable", permission: "classes:read", label: "Timetable", icon: "clock" },
+      { path: "/calendar", permission: "dashboard:read", label: "Calendar", icon: "calendar" },
       { path: "/fees", permission: "fees:read", label: "Fees", icon: "fees" },
     ],
   },
@@ -28,7 +30,7 @@ export const navGroups = [
       { path: "/ai-center", permission: "assistant:use", label: "AI assistant", icon: "sparkle" },
       { path: "/approvals", permission: "messages:draft", label: "Approvals", icon: "approvals", badge: "pending" },
       { path: "/outbox", permission: "messages:read", label: "Outbox", icon: "outbox" },
-      { path: "/automations", permission: "messages:draft", label: "Automations", icon: "calendar" },
+      { path: "/automations", permission: "messages:draft", label: "Automations", icon: "repeat" },
     ],
   },
   {

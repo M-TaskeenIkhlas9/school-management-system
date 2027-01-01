@@ -48,7 +48,13 @@ export async function describeSession(userRow) {
     classIds = rows.map((r) => r.classroom_id);
   }
   return {
-    user: { id: userRow.id, username: userRow.username, email: userRow.email, role: userRow.role },
+    user: {
+      id: userRow.id,
+      username: userRow.username,
+      email: userRow.email,
+      role: userRow.role,
+      teacher_id: userRow.teacher_id ?? null, // the staff record of a teacher's account
+    },
     permissions: permissionsFor(userRow.role),
     classIds,
     school: schoolDetails(),
@@ -91,7 +97,9 @@ export async function changeOwnPassword(userId, currentPassword, newPassword) {
 }
 
 export async function ensureDefaultPrincipal() {
-  const [rows] = await pool.execute("SELECT id FROM users LIMIT 1");
+  // Any principal counts, active or not. Other accounts don't: `npm run seed` adds demo staff
+  // before the first start, and the school still needs someone who can run it.
+  const [rows] = await pool.execute("SELECT id FROM users WHERE role = 'principal' LIMIT 1");
   if (rows.length > 0) return;
 
   const email = process.env.DEFAULT_PRINCIPAL_EMAIL || "admin@school.com";

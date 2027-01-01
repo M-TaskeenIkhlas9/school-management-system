@@ -1,6 +1,6 @@
 /**
- * Action type: a class's attendance register for one day. The assistant names who is absent or late
- * ("all present except Ali and Sara"); names are matched to the class here, not by the model, and
+ * Action type: a class's attendance register for one day. The assistant names who is absent, late
+ * or on leave ("all present except Ali and Sara"); names are matched to the class here, not by the model, and
  * everyone else is marked present. Approving needs attendance:write for that class, so a teacher
  * confirms their own class's register.
  */
@@ -50,8 +50,8 @@ export const markAttendance = {
   type: "mark_attendance",
   approvePermission: "attendance:write",
 
-  /** @param spec { classroom_id, day?, absent?: string[], late?: string[] } (names or roll numbers) */
-  async propose({ classroom_id, day, absent = [], late = [] }, req) {
+  /** @param spec { classroom_id, day?, absent?: string[], late?: string[], leave?: string[] } (names or roll numbers) */
+  async propose({ classroom_id, day, absent = [], late = [], leave = [] }, req) {
     assertClassAccess(req, classroom_id);
     const today = schoolToday();
     const date = day || today;
@@ -63,8 +63,11 @@ export const markAttendance = {
 
     const away = resolve(students, absent, room.name);
     const tardy = resolve(students, late, room.name);
-    const problems = [...away.problems, ...tardy.problems];
-    if ([...away.ids].some((id) => tardy.ids.has(id))) problems.push("a student can't be both absent and late");
+    const excused = resolve(students, leave, room.name);
+    const problems = [...away.problems, ...tardy.problems, ...excused.problems];
+    if (new Set([...away.ids, ...tardy.ids, ...excused.ids]).size < away.ids.size + tardy.ids.size + excused.ids.size) {
+      problems.push("a student can have only one mark (absent, late or leave)");
+    }
     if (problems.length) {
       const roster = students.map((s) => s.student_name).join(", ");
       throw createError(
@@ -74,17 +77,20 @@ export const markAttendance = {
       );
     }
 
+    const markOf = (id) =>
+      away.ids.has(id) ? "absent" : tardy.ids.has(id) ? "late" : excused.ids.has(id) ? "leave" : "present";
     const entries = students.map((s) => ({
       student_id: s.student_id,
       student_name: s.student_name,
       before: s.status ?? null,
-      status: away.ids.has(s.student_id) ? "absent" : tardy.ids.has(s.student_id) ? "late" : "present",
+      status: markOf(s.student_id),
     }));
     const names = (status) => entries.filter((e) => e.status === status).map((e) => e.student_name);
-    const counts = { present: names("present").length, absent: names("absent").length, late: names("late").length };
+    const counts = Object.fromEntries(["present", "absent", "late", "leave"].map((m) => [m, names(m).length]));
     const summary =
       `Attendance for ${room.name} on ${date}: ${counts.present} present, ${counts.absent} absent` +
-      (counts.late ? `, ${counts.late} late` : "");
+      (counts.late ? `, ${counts.late} late` : "") +
+      (counts.leave ? `, ${counts.leave} on leave` : "");
     return {
       summary,
       payload: {
@@ -100,6 +106,7 @@ export const markAttendance = {
         ...counts,
         absent_names: names("absent"),
         late_names: names("late"),
+        leave_names: names("leave"),
         already_marked: entries.filter((e) => e.before).length,
         changes: entries
           .filter((e) => e.before && e.before !== e.status)
@@ -127,7 +134,7 @@ export const markAttendance = {
         [e.student_id, payload.classroom_id, payload.day, e.status, user?.id ?? null]
       );
     }
-    const counts = { present: 0, late: 0, absent: 0 };
+    const counts = { present: 0, late: 0, absent: 0, leave: 0 };
     for (const e of payload.entries) counts[e.status] += 1;
     return { saved: payload.entries.length, ...counts };
   },

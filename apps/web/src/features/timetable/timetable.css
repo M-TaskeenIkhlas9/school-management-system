@@ -1,0 +1,504 @@
+.week-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.week-bar select {
+  width: auto;
+  min-width: 240px;
+}
+
+.week-card__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.week-card__missing {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.week-scroll {
+  overflow-x: auto;
+}
+
+/* ---------- The week ---------- */
+
+.week {
+  min-width: 720px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 6px;
+  margin: -6px;
+  width: calc(100% + 12px);
+}
+
+.week th,
+.week td {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.week tbody tr:hover {
+  background: none;
+}
+
+.week thead th {
+  padding: 6px 4px 8px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  color: var(--ink-2);
+}
+
+.week thead th.is-today {
+  border-radius: 9px;
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.week__corner {
+  width: 104px;
+}
+
+.week tbody th {
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+.week tbody th strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.week tbody th span {
+  font-weight: 500;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.week__break td {
+  height: 26px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--paper-deep) 0 6px,
+    color-mix(in srgb, var(--paper-deep) 55%, var(--sheet)) 6px 12px
+  );
+}
+
+.lesson {
+  --tone: var(--blue);
+  --tint: var(--blue-tint);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--tint);
+  text-align: left;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.lesson strong {
+  font-size: 13.5px;
+  color: color-mix(in srgb, var(--tone) 78%, var(--ink)); /* readable on the tint, light or dark */
+}
+
+.lesson span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.lesson .lesson__missing {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.lesson--violet {
+  --tone: var(--violet);
+  --tint: var(--violet-tint);
+}
+
+.lesson--green {
+  --tone: var(--green);
+  --tint: var(--green-tint);
+}
+
+.lesson--amber {
+  --tone: var(--amber);
+  --tint: var(--amber-tint);
+}
+
+.lesson--rose {
+  --tone: var(--rose);
+  --tint: var(--rose-tint);
+}
+
+.lesson--teal {
+  --tone: var(--teal);
+  --tint: var(--teal-tint);
+}
+
+.lesson--empty {
+  align-items: center;
+  border: 1px dashed var(--rule);
+  background: none;
+  color: var(--ink-3);
+}
+
+button.lesson {
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+button.lesson:hover {
+  border-color: var(--tone);
+}
+
+button.lesson--empty:hover {
+  border-style: solid;
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.week-days {
+  display: none;
+}
+
+/* ---------- Lesson, copy and period forms ---------- */
+
+.lesson-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lesson-form h2 {
+  font-size: 21px;
+}
+
+.lesson-form__remove {
+  margin-left: auto;
+}
+
+.subject-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -8px;
+}
+
+.subject-picks button {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.subject-picks button:hover,
+.subject-picks button.is-active {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.copy-days {
+  display: grid;
+  gap: 8px;
+  border: 0;
+}
+
+.copy-days legend {
+  margin-bottom: 6px;
+}
+
+.copy-days label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.copy-days label:has(:checked) {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.period-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+  margin-bottom: 18px;
+  list-style: none;
+}
+
+.period-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 130px auto auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.period-list li.is-break input:not([type="checkbox"]) {
+  background: var(--paper-deep);
+}
+
+.period-list__break {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* ---------- Cover ---------- */
+
+.cover-state {
+  margin: 20px 0 10px;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.cover-state.is-done {
+  color: var(--ok);
+}
+
+.cover-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.cover-lesson {
+  display: grid;
+  grid-template-columns: 110px minmax(120px, 190px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+.cover-lesson.is-covered {
+  background: var(--paper);
+}
+
+.cover-lesson__when,
+.cover-lesson__what {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+
+.cover-lesson__when span,
+.cover-lesson__what span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.cover-lesson__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.cover-lesson__who select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
+.cover-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--rule));
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cover-pick:hover:not(:disabled) {
+  background: var(--brand-tint);
+}
+
+.cover-pick span {
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--ok);
+}
+
+/* ---------- A teacher's day (dashboard) ---------- */
+
+.my-day__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+  list-style: none;
+}
+
+.my-day__list .lesson {
+  justify-content: flex-start;
+}
+
+.my-day__list .lesson.is-now {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+
+.my-day__list .lesson.is-over {
+  opacity: 0.55;
+}
+
+.my-day__time {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-day__time b {
+  color: var(--tone);
+}
+
+.my-day__list strong {
+  font-size: 15px;
+}
+
+.my-day__list em {
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* ---------- Small screens: one day at a time ---------- */
+
+@media screen and (max-width: 760px) {
+  .week-bar,
+  .week-bar select {
+    width: 100%;
+  }
+
+  .week-days {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .week-days button {
+    flex: 1;
+    min-height: 40px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .week-days button.is-active {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  .week {
+    min-width: 0;
+  }
+
+  .week thead,
+  .week td:not(.is-shown) {
+    display: none;
+  }
+
+  .week tbody th {
+    width: 96px;
+    white-space: normal;
+  }
+
+  .period-list li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .period-list li > input:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .period-list .icon-btn-danger {
+    justify-self: end;
+  }
+
+  .cover-lesson {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cover-lesson__who {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- On paper ---------- */
+
+@media print {
+  .week-card {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .week {
+    min-width: 0;
+  }
+
+  .lesson,
+  .week__break td {
+    print-color-adjust: exact;
+  }
+
+  .lesson--empty svg {
+    display: none;
+  }
+
+  .week thead th.is-today {
+    background: none;
+    color: inherit;
+  }
+
+  .lesson {
+    min-height: 46px;
+    padding: 5px 9px;
+    border-color: #bbb;
+  }
+}
